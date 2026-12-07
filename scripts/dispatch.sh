@@ -27,11 +27,11 @@ fi
 if [ -n "$BASE" ]; then
   RANGE="$BASE..$AD_SHA"
   COMMITS=$(git log --no-merges --format="%H%x09%s" "$RANGE" || true)
-  ADDED=$(git diff --name-only --diff-filter=A "$RANGE" -- || true)
+  CHANGED=$(git diff --name-only --diff-filter=AMR "$RANGE" -- || true)
 else
-  RANGE="$AD_SHA first-commit"
+  RANGE="$AD_SHA (single commit)"
   COMMITS=$(git log --no-merges -n1 --format="%H%x09%s" "$AD_SHA" || true)
-  ADDED=$(git show --name-only --format="" --diff-filter=A "$AD_SHA" | grep -v "^$" || true)
+  CHANGED=$(git show --name-only --format="" --diff-filter=AMR "$AD_SHA" | grep -v "^$" || true)
 fi
 echo "Analyzing range: $RANGE"
 if [ -z "$COMMITS" ]; then
@@ -42,8 +42,8 @@ CC_TYPES=$(printf "%s\n" "$COMMITS" | cut -f2- \
   | sed -nE "s/^([a-z]+)(\([^)]*\))?!?:.*/\1/p" | sort -u || true)
 
 echo "Conventional types: ${CC_TYPES:-none}"
-echo "Added files:"
-printf "%s\n" "${ADDED:-none}"
+echo "Changed files:"
+printf "%s\n" "${CHANGED:-none}"
 
 API="$AD_API/repos/$AD_TARGET_REPO"
 API_AUTH=(-H "Authorization: Bearer $AD_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
@@ -51,17 +51,28 @@ API_AUTH=(-H "Authorization: Bearer $AD_TOKEN" -H "Accept: application/vnd.githu
 # --- pattern matching --------------------------------------------------------
 shopt -s extglob
 path_hit() {
-  local g="$1" f bn stripped
-  stripped="$g"
-  stripped="${stripped#**/}"
-  stripped="${stripped#*/}"
+  # Match one glob against the changed-file list. No-slash patterns match
+  # basenames; `dir/**` patterns match the whole subtree; other slashed
+  # patterns match full paths (also allowed after a **/ prefix).
+  local g="$1" f dir
+  if [[ "$g" == */\*\* || "$g" == **/\*\* ]]; then
+    dir="${g%\*\*}"
+    dir="${dir#**/}"
+    # dir now e.g. "docs/" — match at any depth
+    while IFS= read -r f; do
+      [ -z "$f" ] && continue
+      if [[ "$f" == "$dir"* || "$f" == *"/$dir"* ]]; then return 0; fi
+    done <<< "$CHANGED"
+    return 1
+  fi
   while IFS= read -r f; do
     [ -z "$f" ] && continue
-    bn="${f##*/}"
-    if [[ "$f" == $g || "$bn" == $g || "$f" == "$stripped" ]]; then
-      return 0
+    if [[ "$g" != */* ]]; then
+      if [[ "${f##*/}" == $g ]]; then return 0; fi
+    else
+      if [[ "$f" == $g || "$f" == ${g#**/} ]]; then return 0; fi
     fi
-  done <<< "$ADDED"
+  done <<< "$CHANGED"
   return 1
 }
 
@@ -110,14 +121,19 @@ while [ "$i" -lt "$RULE_COUNT" ]; do
   echo "rule: $TITLE_PREFIX fired (key=${KEY:0:12})"
 
   # --- render body ------------------------------------------------------------
-  FILES_MD=$(printf "%s\n" "${ADDED:-}" | sed -e "/^$/d" -e "s/^/- \`/" -e "s/$/\`\$/")
+  FILES_MD=$(printf "%s\n" "${CHANGED:-}" | sed -e "/^$/d" -e "s/^/- \`/" -e "s/$/\`\$/")
   [ -z "$FILES_MD" ] && FILES_MD="(none)"
   COMMITS_MD=$(printf "%s\n" "$COMMITS" | sed -E "s/^([0-9a-f]+)\t/- \1 /")
-  BODY="${BODY_TEMPLATE//\{\{files\}\}/$FILES_MD}"
-  BODY="${BODY//\{\{commits\}\}/$COMMITS_MD}"
-  BODY="${BODY//\{\{sha\}\}/$AD_SHA}"
-  BODY="${BODY//\{\{ref\}\}/$AD_REF}"
-  BODY="${BODY//\{\{pattern\}\}/$(printf "%s" "$MATCHED_DESC" | tr "\n" " ")}"
+  ph_old="{{files}}";   ph_new="$FILES_MD"
+  BODY="${BODY_TEMPLATE//$ph_old/$ph_new}"
+  ph_old="{{commits}}"; ph_new="$COMMITS_MD"
+  BODY="${BODY//$ph_old/$ph_new}"
+  ph_old="{{sha}}";     ph_new="$AD_SHA"
+  BODY="${BODY//$ph_old/$ph_new}"
+  ph_old="{{ref}}";     ph_new="$AD_REF"
+  BODY="${BODY//$ph_old/$ph_new}"
+  ph_old="{{pattern}}"; ph_new="$(printf "%s" "$MATCHED_DESC" | tr "\n" " ")"
+  BODY="${BODY//$ph_old/$ph_new}"
   BODY="${BODY//$'\r'/}"
   BODY="$BODY
 
