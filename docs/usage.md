@@ -60,3 +60,7 @@ and posts a refresh comment. Close the Issue to start a new cycle for that rule.
 
 Set `target_repo: owner/other-repo` and pass a PAT with `repo` + `issues: write` scope as `token`.
 - full usage guide: docs/usage.md
+
+## FAQ
+
+Q: Can one push open several Issues? A: Yes — every matching rule fires.

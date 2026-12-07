@@ -121,10 +121,9 @@ while [ "$i" -lt "$RULE_COUNT" ]; do
   echo "rule: $TITLE_PREFIX fired (key=${KEY:0:12})"
 
   # --- render body ------------------------------------------------------------
-  FILES_MD=$(printf "%s\n" "${CHANGED:-}" | sed -e "/^$/d" -e "s/^/- \`/" -e "s/$/\`\$/")
-  [ -z "$FILES_MD" ] && FILES_MD="(none)"
-  COMMITS_MD=$(printf "%s\n" "$COMMITS" | sed -E "s/^([0-9a-f]+)\t/- \1 /")
-  ph_old="{{files}}";   ph_new="$FILES_MD"
+  COMMITS_MD=$(printf "%s\n" "$COMMITS" | sed -E 's/^([0-9a-f]+)\t/- \1 /')
+  ph_old="{{files}}";   ph_new=$(printf "%s\n" "${CHANGED:-}" | sed -e '/^$/d' -e 's/^/- `/;s/$/`/')
+  [ -z "$ph_new" ] && ph_new="(none)"
   BODY="${BODY_TEMPLATE//$ph_old/$ph_new}"
   ph_old="{{commits}}"; ph_new="$COMMITS_MD"
   BODY="${BODY//$ph_old/$ph_new}"
