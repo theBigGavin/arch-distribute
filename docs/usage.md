@@ -59,3 +59,4 @@ and posts a refresh comment. Close the Issue to start a new cycle for that rule.
 ## Cross-repo dispatch
 
 Set `target_repo: owner/other-repo` and pass a PAT with `repo` + `issues: write` scope as `token`.
+- full usage guide: docs/usage.md
