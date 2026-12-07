@@ -29,17 +29,17 @@ runs:
   using: composite
   steps:
     - name: Locate bundled dispatch script
-      id: locate
       shell: bash
+      env:
+        AD_ACTION_DIR: ${{ github.action_path }}
       run: |
         set -euo pipefail
-        AD_ACTION="$(cd "$(dirname "$GITHUB_ACTION_PATH")" && pwd)"
-        SCRIPT="$AD_ACTION/scripts/dispatch.sh"
+        SCRIPT="$AD_ACTION_DIR/scripts/dispatch.sh"
         if [ ! -f "$SCRIPT" ]; then
-          echo "::error::dispatch.sh not found under $AD_ACTION"
+          echo "::error::dispatch.sh not found under $AD_ACTION_DIR"
           exit 1
         fi
-        echo "script=$SCRIPT" >> "$GITHUB_OUTPUT"
+        echo "AD_SCRIPT=$SCRIPT" >> "$GITHUB_ENV"
 
     - name: Dispatch Issues from push
       id: dispatch
@@ -56,5 +56,4 @@ runs:
         AD_DEFAULT_TOKEN: ${{ github.token }}
         AD_REPO: ${{ github.repository }}
       run: |
-        AD_SCRIPT="{steps.locate.outputs.script}"
         bash "$AD_SCRIPT"
