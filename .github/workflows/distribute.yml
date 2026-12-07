@@ -1,0 +1,27 @@
+name: Distribute
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  distribute:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Dry-run self-test (local logic, network-read-only)
+        run: |
+          set -euo pipefail
+          bash -c 'source /dev/stdin' <<'DRYRUN'
+          DRY_BASE=$(git rev-list --max-parents=0 HEAD)
+          echo "range $DRY_BASE..HEAD"
+          git log --no-merges --format='%H %s' "$DRY_BASE..HEAD" || true
+          git diff --name-only --diff-filter=A "$DRY_BASE..HEAD" -- || true
+          jq -e 'type=="array" and length>0' .arch-distribute/rules.json >/dev/null && echo "rules.json valid"
+          DRYRUN
+      - uses: ./
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
