@@ -1,0 +1,10 @@
+on:
+  pull_request:
+jobs:
+  rule-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: theBigGavin/arch-rule-audit@v0.1.0
